@@ -1,11 +1,13 @@
 """
-Runs inside SageMath. Binary-searches for the parameter that achieves
-a target lambda. Entire search runs in one Sage process — fast.
+Runs inside SageMath. Searches for the parameter that achieves a target
+lambda (ITP for n, q, sigma; linear scan for k). The entire search runs in one
+Sage process and no point is estimated twice.
 """
 import sys
 import json
 import math
 import os
+from functools import lru_cache
 
 ESTIMATOR_PATH = os.environ.get(
     "ESTIMATOR_PATH",
@@ -70,6 +72,7 @@ def get_lambda(lwe_params):
     return best
 
 
+@lru_cache(maxsize=None)
 def estimate_for(n, q, sigma, alpha, eta, secret_distribution, m, scheme, k):
     try:
         p = build_params(n, q, sigma, alpha, eta, secret_distribution, m, scheme, k)
@@ -78,46 +81,77 @@ def estimate_for(n, q, sigma, alpha, eta, secret_distribution, m, scheme, k):
         return None
 
 
+# ── ITP search ────────────────────────────────────────────────────────────────
+
+def itp_search(lam, domain, target, transform, to_index):
+    """Return the first index i with lam(domain[i]) >= target, or None.
+
+    domain must be ordered so that lambda increases along it. ITP (Oliveira &
+    Takahashi, ACM TOMS 2021) interpolates between the bracket ends (in
+    transform(x), mapped back with to_index), then pulls the guess towards the
+    midpoint, so it needs at most one step more than bisection. Both neighbours
+    of the answer get evaluated on the way.
+    """
+    def g(i):
+        val = lam(domain[i])
+        return -math.inf if val is None else val - target
+
+    lo, hi = 0, len(domain) - 1
+    g_lo, g_hi = g(lo), g(hi)
+    if g_hi < 0:
+        return None
+    if g_lo >= 0:
+        return lo
+
+    eps = 0.5                                   # stop when the bracket is one step wide
+    k1, k2 = 0.2 / (hi - lo), 2.0               # standard ITP hyper-parameters
+    n_max = math.ceil(math.log2((hi - lo) / (2 * eps))) + 1
+    j = 0
+    while hi - lo > 1:
+        x_half = (lo + hi) / 2
+        r = eps * 2 ** (n_max - j) - (hi - lo) / 2
+        delta = k1 * (hi - lo) ** k2
+        x_f = x_half                            # bisect if an end is infinite or failed
+        if math.isfinite(g_lo) and math.isfinite(g_hi):
+            t_lo, t_hi = transform(domain[lo]), transform(domain[hi])
+            x_f = to_index(t_hi - g_hi * (t_hi - t_lo) / (g_hi - g_lo))
+            x_f = min(max(x_f, lo), hi)
+        sgn = 1 if x_half >= x_f else -1
+        x_t = x_f + sgn * delta if delta <= abs(x_half - x_f) else x_half
+        x_itp = x_t if abs(x_t - x_half) <= r else x_half - sgn * r
+        i = min(max(int(round(x_itp)), lo + 1), hi - 1)
+        g_i = g(i)
+        if g_i >= 0:
+            hi, g_hi = i, g_i
+        else:
+            lo, g_lo = i, g_i
+        j += 1
+    return hi
+
+
 # ── per-parameter search ──────────────────────────────────────────────────────
 
-def next_power_of_two(x):
-    p = 1
-    while p < x:
-        p <<= 1
-    return p
-
-
 def find_n(target, scheme, q, sigma, alpha, eta, secret_distribution, m, k):
-    """Find minimum n (rounded up to power-of-2 for RLWE/MLWE) that hits target."""
-    ring = scheme in ("RLWE", "MLWE")
-    lo, hi = 64, 4096
-
+    """Find minimum n (a power of two for RLWE/MLWE) that hits target."""
     def lam(n_val):
-        n_use = next_power_of_two(n_val) if ring else n_val
-        return estimate_for(n_use, q, sigma, alpha, eta, secret_distribution, m, scheme, k)
+        return estimate_for(n_val, q, sigma, alpha, eta, secret_distribution, m, scheme, k)
 
-    # check feasibility
-    if lam(hi) is None or lam(hi) < target:
+    if scheme in ("RLWE", "MLWE"):
+        domain = [2**e for e in range(6, 13)]            # 64 ... 4096
+        to_index = lambda v: math.log2(v) - 6
+    else:
+        domain = range(64, 4097)
+        to_index = lambda v: v - 64
+
+    i = itp_search(lam, domain, target, float, to_index)
+    if i is None:
         return None, None, None, "No solution found: even n=4096 does not reach target λ"
-
-    result = hi
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        val = lam(mid)
-        if val is not None and val >= target:
-            result = mid
-            hi = mid - 1
-        else:
-            lo = mid + 1
-
-    n_found = next_power_of_two(result) if ring else result
-    lam_found = lam(result)
-    lam_below = lam(result - 1) if result > 64 else None
-    return n_found, lam_found, lam_below, None
+    lam_below = lam(domain[i - 1]) if i > 0 else None
+    return domain[i], lam(domain[i]), lam_below, None
 
 
 def find_k(target, scheme, n, q, sigma, alpha, eta, secret_distribution, m):
-    """Find minimum k (module rank) for MLWE."""
+    """Find minimum k (module rank) for MLWE. Answers are small, so scan upwards."""
     for k in range(1, 17):
         val = estimate_for(n, q, sigma, alpha, eta, secret_distribution, m, scheme, k)
         if val is not None and val >= target:
@@ -127,65 +161,37 @@ def find_k(target, scheme, n, q, sigma, alpha, eta, secret_distribution, m):
 
 
 def find_sigma(target, scheme, n, q, alpha, eta, secret_distribution, m, k):
-    """Find minimum sigma using binary search (~10 iterations, fast)."""
-    lo_s, hi_s = 0.5, 30.0  # practical sigma range for cryptographic schemes
+    """Find minimum sigma in [0.5, 30] in steps of 0.1."""
+    domain = [round(0.5 + i / 10, 1) for i in range(296)]
 
     def lam(s):
-        return estimate_for(n, q, round(s, 1), alpha, eta, secret_distribution, m, scheme, k)
+        return estimate_for(n, q, s, alpha, eta, secret_distribution, m, scheme, k)
 
-    if lam(hi_s) is None or lam(hi_s) < target:
+    # lambda is nearly linear in log(sigma)
+    i = itp_search(lam, domain, target, math.log, lambda v: (math.exp(v) - 0.5) * 10)
+    if i is None:
         return None, None, None, "No solution: even σ=30 does not reach target λ"
-
-    # binary search: find minimum sigma where lambda >= target
-    result = hi_s
-    while hi_s - lo_s > 0.1:
-        mid = (lo_s + hi_s) / 2
-        val = lam(mid)
-        if val is not None and val >= target:
-            result = mid
-            hi_s = mid
-        else:
-            lo_s = mid
-
-    result = round(result, 1)
-    lam_found = lam(result)
-    prev_s = round(result - 0.1, 1) if result > 0.5 else None
-    lam_below = lam(prev_s) if prev_s is not None else None
-    return result, lam_found, lam_below, None
+    lam_below = lam(domain[i - 1]) if i > 0 else None
+    return domain[i], lam(domain[i]), lam_below, None
 
 
 def find_q(target, scheme, n, sigma, alpha, eta, secret_distribution, m, k):
-    """Find maximum q that still achieves target (larger q → less secure).
-    Binary search over practical range [1024, 2^18] — ~18 iterations.
+    """Find maximum q in [1024, 2^18] that still achieves target.
+    Larger q is less secure, so the domain runs downwards.
     """
-    lo, hi = 1024, 2**18  # 262144 — covers all practical cryptographic q values
+    lo, hi = 1024, 2**18
+    domain = range(hi, lo - 1, -1)
 
     def lam(q_val):
         return estimate_for(n, q_val, sigma, alpha, eta, secret_distribution, m, scheme, k)
 
-    # feasibility: check hi end (largest q = least secure)
-    if lam(hi) is not None and lam(hi) >= target:
-        # even the largest q is still secure enough — return it as the maximum
-        return hi, lam(hi), lam(hi + 1024), None
-
-    # check lo end (smallest q = most secure)
-    lam_lo = lam(lo)
-    if lam_lo is None or lam_lo < target:
+    # lambda is nearly linear in log(q)
+    i = itp_search(lam, domain, target, lambda v: -math.log(v), lambda v: hi - math.exp(-v))
+    if i is None:
         return None, None, None, f"No solution: q={lo} (most secure in range) does not reach target λ={target}"
-
-    result = lo
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        val = lam(mid)
-        if val is not None and val >= target:
-            result = mid
-            lo = mid + 1
-        else:
-            hi = mid - 1
-
-    lam_found = lam(result)
-    lam_above = lam(result + 256) if result + 256 <= 2**18 else None
-    return result, lam_found, lam_above, None
+    # domain[i - 1] is q + 1; there is none when the answer is the top of the range
+    lam_above = lam(domain[i - 1]) if i > 0 else None
+    return domain[i], lam(domain[i]), lam_above, None
 
 
 # ── main ──────────────────────────────────────────────────────────────────────
@@ -239,7 +245,8 @@ def run(params_json):
         "verification": {
             # inf (estimator saturated) is not valid JSON, so report it as None
             "at_found":       round(lam_found, 2) if lam_found and math.isfinite(lam_found) else None,
-            "at_step_below":  round(lam_below, 2) if lam_below and math.isfinite(lam_below) else None,
+            # rounded down, so a value just under the target is not shown as reaching it
+            "at_step_below":  math.floor(lam_below * 100) / 100 if lam_below and math.isfinite(lam_below) else None,
             "step_below_label": verify_label,
         },
         "parameters_complete": complete,

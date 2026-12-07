@@ -1,7 +1,9 @@
 """
-Experiment 2 (search): replay the web tool's "Find parameter" algorithms
-(copied from backend/sage_worker/find_worker.py, same bounds) and a
-safeguarded secant search on the same lambda oracle, for many targets.
+Experiment 2 (search): replay the binary search of the first version of the web
+tool's "Find parameter" (same bounds), a safeguarded secant search and ITP on
+the same lambda oracle, for many targets. The tool has since switched to ITP.
+Each record has "calls" (including repeats) and "distinct" (points estimated);
+the paper reports "distinct".
 
 Runs inside Sage:
   sage search_study.py <param: n|sigma|q|k> [--shard i/N]
@@ -99,7 +101,7 @@ class Oracle:
         return self.cache[k]
 
 
-# ── the tool's algorithms, verbatim logic from find_worker.py (LWE, no ring rounding) ──
+# ── the first version of find_worker.py: binary search (LWE, no ring rounding) ──
 
 def tool_find_n(lam, target):
     lo, hi = 64, 4096

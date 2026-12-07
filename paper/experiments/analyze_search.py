@@ -1,6 +1,7 @@
 """
 Analyse experiment 2: monotonicity of lambda on the grids, and the replayed
-searches (tool binary search vs. safeguarded secant).
+searches (binary search vs. safeguarded secant vs. ITP). Search cost is the
+number of distinct points estimated, as if every search cached its results.
 
 Run with the Sage env's python (has matplotlib):
   /home/crc-user/miniconda3/envs/sage-env/bin/python3 analyze_search.py
@@ -102,7 +103,7 @@ def search_summary():
             exact = None
             if g != "q":  # full-resolution grid: compare with the true optimum
                 exact = sum(1 for r in rs if truth(g, r["target"]) == r["answer"])
-            calls = [r["calls"] for r in rs]
+            calls = [r["distinct"] for r in rs]
             per[algo] = {"targets": len(rs), "calls_mean": sum(calls) / len(calls),
                          "calls_min": min(calls), "calls_max": max(calls),
                          "local_ok": local_ok, "exact": exact}

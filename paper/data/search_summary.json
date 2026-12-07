@@ -80,9 +80,9 @@
   "n": {
    "tool_binary": {
     "targets": 48,
-    "calls_mean": 15.979166666666666,
-    "calls_min": 15,
-    "calls_max": 16,
+    "calls_mean": 12.979166666666666,
+    "calls_min": 12,
+    "calls_max": 13,
     "local_ok": 48,
     "exact": 48
    },
@@ -103,16 +103,16 @@
     "exact": 48
    },
    "agree_secant": "48/48",
-   "saving_secant": 0.2894393741851369,
+   "saving_secant": 0.1252006420545746,
    "agree_itp": "48/48",
-   "saving_itp": 0.516297262059974
+   "saving_itp": 0.4044943820224719
   },
   "sigma": {
    "tool_binary": {
     "targets": 43,
-    "calls_mean": 13.0,
-    "calls_min": 13,
-    "calls_max": 13,
+    "calls_mean": 9.325581395348838,
+    "calls_min": 9,
+    "calls_max": 10,
     "local_ok": 43,
     "exact": 43
    },
@@ -133,16 +133,16 @@
     "exact": 43
    },
    "agree_secant": "43/43",
-   "saving_secant": 0.43291592128801437,
+   "saving_secant": 0.20947630922693272,
    "agree_itp": "43/43",
-   "saving_itp": 0.5152057245080501
+   "saving_itp": 0.3241895261845388
   },
   "q": {
    "tool_binary": {
     "targets": 31,
-    "calls_mean": 22.967741935483872,
-    "calls_min": 22,
-    "calls_max": 23,
+    "calls_mean": 20.967741935483872,
+    "calls_min": 20,
+    "calls_max": 21,
     "local_ok": 31,
     "exact": null
    },
@@ -163,16 +163,16 @@
     "exact": null
    },
    "agree_secant": "31/31",
-   "saving_secant": 0.4550561797752809,
+   "saving_secant": 0.4030769230769231,
    "agree_itp": "31/31",
-   "saving_itp": 0.4199438202247191
+   "saving_itp": 0.3646153846153847
   },
   "k": {
    "tool_binary": {
     "targets": 29,
-    "calls_mean": 4.344827586206897,
-    "calls_min": 3,
-    "calls_max": 6,
+    "calls_mean": 3.3448275862068964,
+    "calls_min": 2,
+    "calls_max": 5,
     "local_ok": 29,
     "exact": 29
    },
@@ -193,9 +193,9 @@
     "exact": 29
    },
    "agree_secant": "29/29",
-   "saving_secant": -0.10317460317460303,
+   "saving_secant": -0.4329896907216495,
    "agree_itp": "29/29",
-   "saving_itp": -0.10317460317460303
+   "saving_itp": -0.4329896907216495
   }
  },
  "seconds_per_call": 33.52789615105307
