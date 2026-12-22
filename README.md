@@ -18,6 +18,12 @@ The tool has two functions:
   parameter set and reports λ, the cost of the cheapest one.
 - **Find parameter** — given a target λ, searches for the smallest `n`, `σ` or
   `k`, or the largest `q`, that still reaches it.
+- **Decryption failure probability** — both functions also report δ, the
+  probability that a Kyber-style encryption with these parameters fails to
+  decrypt, computed exactly by convolution (optional inputs: `eta2` for the
+  ciphertext noise, `du`/`dv` for ciphertext compression). The
+  lattice-estimator does not compute δ. For Kyber-512/768/1024 it gives
+  2^-139.1, 2^-165.2 and 2^-175.2 (FIPS 203: 2^-138.8, 2^-164.8, 2^-174.8).
 
 ## Repository layout
 

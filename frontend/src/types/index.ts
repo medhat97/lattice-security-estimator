@@ -17,7 +17,17 @@ export interface EstimateRequest {
   m?: number
   k?: number
   eta?: number
+  eta2?: number
+  du?: number
+  dv?: number
   secret_distribution: SecretDistribution
+}
+
+export interface FailureProbability {
+  log2_p_coefficient: number | null
+  log2_delta: number | null
+  message_bits: number
+  compressed: boolean
 }
 
 export interface AttackCost {
@@ -34,6 +44,7 @@ export interface EstimateResponse {
   attacks: Record<string, AttackCost>
   effective_n: number
   parameters_used: Record<string, unknown>
+  failure?: FailureProbability | null
   warnings: string[]
 }
 
@@ -44,6 +55,9 @@ export interface Preset {
   q: number
   sigma?: number
   eta?: number
+  eta2?: number
+  du?: number
+  dv?: number
   k?: number
   secret_distribution: SecretDistribution
   reference: string
@@ -55,6 +69,9 @@ export interface KnownParams {
   sigma?: number
   alpha?: number
   eta?: number
+  eta2?: number
+  du?: number
+  dv?: number
   k?: number
   m?: number
   secret_distribution: SecretDistribution
@@ -78,5 +95,6 @@ export interface FindParamResponse {
   found_value: number
   verification: Verification
   parameters_complete: Record<string, unknown>
+  failure?: FailureProbability | null
   warnings: string[]
 }

@@ -2,6 +2,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import type { EstimateResponse } from '../types'
+import FailurePanel from './FailurePanel'
 
 interface Props {
   result: EstimateResponse
@@ -95,6 +96,8 @@ export default function ResultsPanel({ result }: Props) {
           </table>
         </div>
       </div>
+
+      <FailurePanel failure={result.failure} />
 
       {/* Bar chart of attack costs */}
       {chartData.length > 0 && (

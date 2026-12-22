@@ -11,6 +11,9 @@ class EstimateRequest(BaseModel):
     m: Optional[int] = Field(None, gt=0, description="Number of LWE samples (default: unlimited)")
     k: Optional[int] = Field(None, gt=0, description="Module rank (required for MLWE)")
     eta: Optional[int] = Field(None, gt=0, description="Centred-binomial parameter (Kyber-style)")
+    eta2: Optional[int] = Field(None, gt=0, description="Centred-binomial parameter of the ciphertext noise e1, e2 (failure probability only; default eta)")
+    du: Optional[int] = Field(None, gt=0, description="Bits per coefficient of the compressed u (failure probability only; default no compression)")
+    dv: Optional[int] = Field(None, gt=0, description="Bits per coefficient of the compressed v (failure probability only; default no compression)")
     secret_distribution: Literal[
         "binary", "ternary", "gaussian", "uniform", "centred_binomial"
     ] = "ternary"
@@ -35,12 +38,20 @@ class AttackCost(BaseModel):
     error: Optional[str] = None
 
 
+class FailureProbability(BaseModel):
+    log2_p_coefficient: Optional[float] = None   # one message bit wrong
+    log2_delta: Optional[float] = None           # whole message wrong
+    message_bits: int
+    compressed: bool
+
+
 class EstimateResponse(BaseModel):
     lambda_bits: float
     dominant_attack: str
     attacks: dict[str, AttackCost]
     effective_n: int
     parameters_used: dict
+    failure: Optional[FailureProbability] = None
     warnings: list[str]
 
 
@@ -51,6 +62,9 @@ class PresetItem(BaseModel):
     q: int
     sigma: Optional[float] = None
     eta: Optional[int] = None
+    eta2: Optional[int] = None
+    du: Optional[int] = None
+    dv: Optional[int] = None
     k: Optional[int] = None
     secret_distribution: str
     reference: str
@@ -62,6 +76,9 @@ class KnownParams(BaseModel):
     sigma: Optional[float] = Field(None, gt=0)
     alpha: Optional[float] = Field(None, gt=0)
     eta: Optional[int] = Field(None, gt=0)
+    eta2: Optional[int] = Field(None, gt=0)
+    du: Optional[int] = Field(None, gt=0)
+    dv: Optional[int] = Field(None, gt=0)
     k: Optional[int] = Field(None, gt=0)
     m: Optional[int] = Field(None, gt=0)
     secret_distribution: Literal[
@@ -108,4 +125,5 @@ class FindParamResponse(BaseModel):
     found_value: float
     verification: Verification
     parameters_complete: dict
+    failure: Optional[FailureProbability] = None
     warnings: list[str]

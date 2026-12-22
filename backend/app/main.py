@@ -7,10 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .models import (
     EstimateRequest, EstimateResponse, AttackCost, PresetItem,
-    FindParamRequest, FindParamResponse, Verification,
+    FindParamRequest, FindParamResponse, Verification, FailureProbability,
 )
 from .estimator import run_estimate
 from .find_estimator import run_find
+from .failure import failure_probability
 from .presets import PRESETS
 
 ALLOWED_ORIGINS = os.environ.get(
@@ -30,6 +31,15 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "ngrok-skip-browser-warning"],
 )
+
+
+def compute_failure(scheme: str, params: dict, warnings: list[str]):
+    """Decryption failure probability of the Kyber-style encryption; None if not computable."""
+    try:
+        return FailureProbability(**failure_probability(scheme=scheme, **params))
+    except (ValueError, TypeError, KeyError) as exc:
+        warnings.append(f"Failure probability not computed: {exc}")
+        return None
 
 
 @app.get("/health")
@@ -56,13 +66,17 @@ def estimate(req: EstimateRequest):
         for name, cost in result.get("attacks", {}).items()
     }
 
+    warnings = result.get("warnings", [])
+    failure = compute_failure(req.scheme, {k: v for k, v in params.items() if k != "scheme"}, warnings)
+
     return EstimateResponse(
         lambda_bits=result["lambda_bits"],
         dominant_attack=result["dominant_attack"],
         attacks=attacks_typed,
         effective_n=result["effective_n"],
         parameters_used=params,
-        warnings=result.get("warnings", []),
+        failure=failure,
+        warnings=warnings,
     )
 
 
@@ -80,10 +94,16 @@ def find_parameter(req: FindParamRequest):
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 
+    warnings = result.get("warnings", [])
+    complete = {**req.known.model_dump(exclude_none=True), **result["parameters_complete"]}
+    complete.pop("scheme", None)
+    failure = compute_failure(req.scheme, complete, warnings)
+
     return FindParamResponse(
         found_param=result["found_param"],
         found_value=result["found_value"],
         verification=Verification(**result["verification"]),
         parameters_complete=result["parameters_complete"],
-        warnings=result.get("warnings", []),
+        failure=failure,
+        warnings=warnings,
     )

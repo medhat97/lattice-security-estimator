@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { EstimateRequest, Preset, Scheme, SecretDistribution } from '../types'
+import EncryptionFields from './EncryptionFields'
 
 interface Props {
   scheme: Scheme
@@ -88,6 +89,9 @@ export default function ParameterForm({ scheme, presets, onSubmit, loading }: Pr
       q: p.q,
       sigma: p.sigma ?? undefined,
       eta: p.eta ?? undefined,
+      eta2: p.eta2 ?? undefined,
+      du: p.du ?? undefined,
+      dv: p.dv ?? undefined,
       k: p.k ?? undefined,
       secret_distribution: p.secret_distribution,
     }
@@ -177,6 +181,8 @@ export default function ParameterForm({ scheme, presets, onSubmit, loading }: Pr
           }
         </div>
       )}
+
+      <EncryptionFields values={form} isCB={isCB} onChange={(key, v) => set(key, v)} />
 
       {/* Optional samples */}
       <Field

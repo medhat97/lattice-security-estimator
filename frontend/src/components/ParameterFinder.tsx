@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import SchemeSelector from './SchemeSelector'
+import EncryptionFields from './EncryptionFields'
+import FailurePanel from './FailurePanel'
 import { postFindParam } from '../api/estimator'
 import { parseApiError } from '../api/parseError'
 import type { FindParamRequest, FindParamResponse, KnownParams, Scheme, SecretDistribution, FindParam } from '../types'
@@ -32,14 +34,14 @@ const PARAM_OPTIONS: Record<Scheme, { value: FindParam; label: string; hint: str
 }
 
 const PARAM_LABELS: Record<string, string> = {
-  n: 'n', q: 'q', sigma: 'σ', k: 'k', eta: 'η', secret_distribution: 'Distribution',
+  n: 'n', q: 'q', sigma: 'σ', k: 'k', eta: 'η', eta2: 'η₂', du: 'du', dv: 'dv', secret_distribution: 'Distribution',
 }
 
 // Standard defaults per scheme — shown as pre-filled hints
 const SCHEME_DEFAULTS: Record<Scheme, KnownParams> = {
   LWE:  { q: 12289, sigma: 3.19, secret_distribution: 'ternary' },
   RLWE: { q: 12289, sigma: 3.19, secret_distribution: 'ternary' },
-  MLWE: { n: 256, k: 2, q: 3329, eta: 3, secret_distribution: 'centred_binomial' },
+  MLWE: { n: 256, k: 2, q: 3329, eta: 3, eta2: 2, du: 10, dv: 4, secret_distribution: 'centred_binomial' },
 }
 
 const SIGMA_HINTS: Record<Scheme, string> = {
@@ -215,6 +217,8 @@ export default function ParameterFinder() {
                   step="0.01" hint={SIGMA_HINTS[scheme]} />
           )}
 
+          <EncryptionFields values={known} isCB={isCB} onChange={(key, v) => setK(key, v)} />
+
           <button
             type="submit"
             disabled={loading}
@@ -293,6 +297,8 @@ export default function ParameterFinder() {
                 </table>
               </div>
             </div>
+
+            <FailurePanel failure={result.failure} />
 
             {/* Complete parameter set */}
             <div>
